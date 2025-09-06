@@ -133,7 +133,6 @@ Assim, temos o seguinte retorno:
 
     "descricao": "Uma peça teatral emocionante que retrata com humor momentos complexos. da vida. Você não pode perder."
 }
-
 ```
 
 ## Lançando o Erro 404 em casos de evento inexistente
