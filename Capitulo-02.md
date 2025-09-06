@@ -45,7 +45,7 @@ public record EventoDto(Long id,
     public static EventoDto toDto(Evento evento) {
         return new EventoDto(evento.getId(), evento.getTipo(), evento.getNome(),
                 evento.getData(), evento.getDescricao());
-    }
+ }
 ```
 
 ## Integração do EventoService e DTO
@@ -61,7 +61,7 @@ public class EventoService {
     public Flux<EventoDto> obterTodos() {
         return  repositorio.findAll()
                 .map(EventoDto::toDto);
-    }
+}
 ```
 
 ## Implementação do Método `obterTodos()` em EventoService:
@@ -99,7 +99,7 @@ Nesta aula, aprendemos a implementar o método `ObterPorID` no `EventoController
 Primeiro, foi demonstrado como os eventos são exibidos no Postman usando a notação `produces = MediaType.TEXT_EVENT_STREAM_VALUE` para Server-Sent Events. Em seguida, o método  `ObterPorID`  foi implementado no `EventoController`, utilizando a anotação `@PathVariable` para receber o ID pela URL e o tipo Mono para representar um stream de eventos que pode ter zero ou um evento.
 
 ```java
-    @GetMapping("/{id}")
+GetMapping("/{id}")
     public Mono<EventoDto> obterPorId(@PathVariable Long id) {
         return servico.obterPorId(id);
     }
@@ -112,7 +112,7 @@ No `EventoService.java`, faremos algo semelhante ao `obterTodos. Faremos um retu
 No `EventoService`, o método `obterPorId` foi implementado para buscar o evento no repositório e convertê-lo para `EventoDto`. Além disso, foi abordada a importância de tratar o caso em que o evento não é encontrado, lançando um erro 404 (Not Found) utilizando o método `switchIfEmpty` e `ResponseStatusException`.
 
 ```java
-    public Mono<EventoDto> obterPorId(Long id) {
+public Mono<EventoDto> obterPorId(Long id) {
         return  repositorio.findById(id)
                 .map(EventoDto::toDto);
     }
@@ -139,7 +139,7 @@ Assim, temos o seguinte retorno:
 No EventoService.java, após o `findById(id)`, adicionaremos `.switchIfEmpty()`, para que, se não houver nada, lançaremos um novo erro de status. Então, nos parênteses, passamos `Mono.error(new ResponseStatusException())`. Nos parênteses, passamos `HttpStatus.NOT_FOUND`.
 
 ```java
-    public Mono<EventoDto> obterPorId(Long id) {
+public Mono<EventoDto> obterPorId(Long id) {
         return  repositorio.findById(id)
                 .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND)))
                 .map(EventoDto::toDto);
@@ -161,7 +161,7 @@ Para realizar o cadastro, no `EventoController.java`, precisamos adicionar o `@P
 ```java
 @PostMapping
 public Mono<EventoDto> cadastrar(@RequestBody EventoDto dto) {
-        return servico.cadastrar(dto);
+    return servico.cadastrar(dto);
 }
 ```
 
@@ -178,7 +178,7 @@ Escrevemos `public Evento toEntity(){}`. Nas chaves, passamos `Evento evento = n
 Na linha abaixo, escrevemos `evento.setId(this.id)`, seguido de `evento.setNome(this.nome)`, `evento.setTipo(this.tipo)`, `evento.setData(this.Data)`, `evento.setDescricao(this.descricao)`. Por fim, passamos o `return evento`.
 
 ```java
-    public Evento toEntity() {
+public Evento toEntity() {
         Evento evento = new Evento();
         evento.setId(this.id);
         evento.setNome(this.nome);
@@ -186,7 +186,6 @@ Na linha abaixo, escrevemos `evento.setId(this.id)`, seguido de `evento.setNome(
         evento.setData(this.data);
         evento.setDescricao(this.descricao);
         return evento;
-    }
 }
 ```
 
@@ -195,10 +194,10 @@ No arquivo `EventoService.java`, para projetarmos o cadastrar, nos parênteses d
 > Essa é uma implementação limpa, basicamente com uma linha de código resolvemos essa questão de transformação em entidade e dto.
 
 ```java
-    public Mono<EventoDto> cadastrar(EventoDto dto) {
-        return repositorio.save(dto.toEntity())
-                .map(EventoDto::toDto);
-    }
+public Mono<EventoDto> cadastrar(EventoDto dto) {
+      return repositorio.save(dto.toEntity())
+             .map(EventoDto::toDto);
+
 ```
 
 ## Implementando a exclusão de eventos
@@ -207,8 +206,8 @@ Antes de testar, implementaremos a exclusão. No `EventoController.java`, no fim
 `EventoController.java`
 
 ```java
-    @DeleteMapping("/{id}")
-    public Mono<Void> excluir(@PathVariable Long id) {
+@DeleteMapping("/{id}")
+public Mono<Void> excluir(@PathVariable Long id) {
         return servico.excluir(id);
 
     }
@@ -221,21 +220,18 @@ Antes de testar, implementaremos a exclusão. No `EventoController.java`, no fim
 `EventoController.java`
 
 ```java
-    @DeleteMapping("/{id}")
+DeleteMapping("/{id}")
     public Mono<Void> excluir(@PathVariable Long id) {
-        return servico.excluir(id);
-
-    }
+    return servico.excluir(id);
 }
 ```
 
 Criamos o método `excluir()` em `EventoService.java`. Em `public Mono`, nas chaves, passamos `return repositorio.findById(id)` e na linha abaixo `.flatMap(repositorio::delete)`.
 
 ```java
-    public Mono<Void> excluir(Long id) {
-        return repositorio.findById(id)
-                .flatMap(repositorio::delete);
-    }
+public Mono<Void> excluir(Long id) 
+     return repositorio.findById(id)
+            .flatMap(repositorio::delete);
 }
 ```
 
@@ -262,9 +258,9 @@ Para que possamos processar uma requisição do tipo `PUT`, é necessário criar
 
 ```java
 @PutMapping("/{id}")
-    public Mono<EventoDto> alterar(@PathVariable Long id, @RequestBody EventoDto dto){
-        return servico.alterar(id, dto);
-    }
+public Mono<EventoDto> alterar(@PathVariable Long id, @RequestBody EventoDto dto){
+    return servico.alterar(id, dto);
+}
 
 ```
 
