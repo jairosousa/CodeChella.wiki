@@ -246,7 +246,7 @@ Suponhamos que queremos excluir o evento de caminho `http://localhost:8080/event
 
 Agora, tentaremos cadastrar um novo evento. Para isso, copiamos os parâmetros de tipo, nome data e descrição. Depois, na barra de menu do centro da tela, clicamos na aba "Body". Clicamos em "raw" e mudamos para `JSON`. Após, no campo de código, passamos o código abaixo para criarmos o novo evento.
 
-´´´json
+```json
 {
     "tipo": "SHOW",
      nome": "Madonna",
