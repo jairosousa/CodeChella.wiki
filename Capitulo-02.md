@@ -118,6 +118,7 @@ No `EventoService`, o método `obterPorId` foi implementado para buscar o evento
     }
 }
 ```
+
 Assim, temos o seguinte retorno:
 
 ```json
@@ -249,9 +250,9 @@ Agora, tentaremos cadastrar um novo evento. Para isso, copiamos os parâmetros d
 ´´´json
 {
     "tipo": "SHOW",
-        "nome": "Madonna",
-        "data": "2025-02-15",
-        "descricao": "Um evento imperdível para todos os amantes da música pop."
+     nome": "Madonna",
+     data": "2025-02-15",
+     descricao": "Um evento imperdível para todos os amantes da música pop."
 }
 ```
 
