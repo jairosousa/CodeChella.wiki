@@ -178,4 +178,116 @@ Tem suporte limitado em navegadores antigos.
 Pode ser menos eficiente que WebSockets para casos de uso bidirecional.
 Server-Sent Event é uma ótima escolha para aplicações que necessitam de um fluxo contínuo de dados do servidor para o cliente, com uma implementação simples e eficiente usando Spring WebFlux.
 
+# Propagando as mudanças
+Agora vamos aprender como propagar as mudanças em tempo real em nossa aplicação reativa utilizando o `Sink` do projeto Reactor.
 
+Primeiro, foi demonstrado como criar um `Sink` para unificar os novos eventos cadastrados à fonte de dados que enviamos para o cliente. Em seguida, alteramos o método `GET` para mesclar os eventos existentes com os eventos do `Sink`, garantindo que as atualizações em tempo real sejam incluídas no fluxo de dados.
+
+Além disso, modificamos o método `POST` para enviar os eventos recém-cadastrados para o `eventoSink`, garantindo que todos os clientes conectados recebam as atualizações em tempo real.
+
+Por fim, realizamos um teste prático para verificar se a propagação das mudanças estava funcionando corretamente, cadastrando um novo show e verificando se ele era exibido automaticamente no `GET`.
+
+## Alterando a injeção de dependencia da Controller
+Uma vez que percebemos que os eventos não estão propagando suas mudanças — conseguimos exibir todos os shows, mas o que acabamos de criar não foi propagado para visualização em tempo real — Precisamos alterar o código para que isso aconteça.
+
+Para isso, utilizaremos um tipo de componente chamado `Sink`, que será um ponto de entrada para enviar o novo evento cadastrado e unificá-lo à fonte de dados que estamos enviando para o cliente.
+
+Na prática, utilizaremos o seguinte: no construtor, criaremos um construtor para a *controller*. Vamos remover o `@AutoWired` do EventoService, declará-lo como final e incluir um novo atributo, private final `Sinks`, que é do projeto `reactor`, que fará um Sink de muitos, no nosso caso, um `Flux` de `EventoDTO`. Chamaremos isso de `EventoSink`.
+
+```java
+private final EventoService servico;
+private final Sinks.Many<EventoDto> eventoSink;
+```
+
+Criamos o construtor,selecionaremos apenas a opção **"servico:EventoService"**, pois o Sink vamos declarar na inicialização.
+
+Em seguida, vamos inserir o `this`.
+
+```java
+private final EventoService servico;
+private final Sinks.Many<EventoDto> eventoSink;
+
+public EventoController(EventoService servico) {
+        this.servico = servico;
+        this.eventoSink = Sinks.many().multicast().onBackpressureBuffer();
+}
+```
+
+Vejamos o que significa esse `Sinks.many().multicast().onBackpressureBuffer()`. Isso significa que sincronizaremos vários novos eventos para o cliente. Quando usamos a palavra `multicast`, estamos dizendo que ele fará um broadcast, enviando para todos os clientes conectados. Se várias pessoas estiverem conectadas ao servidor, ele enviará a mesma propagação de mudanças para todos, o que é necessário no caso da fila de ingressos. Por exemplo, informar às pessoas "Você está na posição tal", "Agora só restam 50 ingressos". O `multicast` significa que enviará para todos os novos clientes conectados.
+
+O `onBackpressureBuffer()` é um conceito fundamental na programação reativa, lidando com a capacidade dos clientes de consumir dados e do servidor de enviá-los.
+
+Muitas vezes, o poder de envio do servidor é maior do que o poder de consumo do cliente. Com o ***WebFlux***, conseguimos controlar na programação reativa como isso acontecerá de forma equilibrada, **evitando sobrecarga**.
+
+> Ao declarar o `Sink` dessa maneira, prevenimos que um consumidor receba mais eventos do que consegue consumir, evitando sobrecarga.
+
+## Alterando o getMapping e o POST
+Com isso declarado, precisamos alterar nosso método de obtenção por tipo e, ao gravar, quando cadastrarmos um novo evento, devemos enviá-lo também para o fluxo. Faremos uma alteração no `getMapping` da categoria e no método `POST`.
+
+Para o `getMapping`, ele continuará com a mesma declaração, mas em vez de `flux.from`, faremos um flux.merge, misturando o que já era enviado com o evento `Sink` que estiver no fluxo, com as informações enviadas em tempo real.
+
+No merge, teremos dois parâmetros: o primeiro permanecerá como `obterPorTipo` e o segundo será `eventoSink.asFlux()`. O `delay` continuará com 4 segundos.
+
+```java
+@GetMapping(value = "/categoria/{tipo}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+public Flux<EventoDto> obterPorTipo(@PathVariable String tipo) {
+        return Flux.merge(servico.obterPorTipo(tipo), eventoSink.asFlux())
+                        .delayElements(Duration.ofSeconds(4));
+}
+```
+
+O segundo passo, uma vez que o `GET` já junta as duas coisas, é no cadastro no `PostMapping`. Precisamos pedir para que ele envie o evento cadastrado também para o `evento Sink`.
+
+Se estiver sendo enviado para algum cliente, o que cadastramos também será enviado, fazendo um merge dos eventos buscados no banco e o recém-cadastrado. Isso é exatamente o que queremos. Se estivermos buscando uma lista de shows e alguém cadastrar um show, queremos que o novo show apareça também.
+
+Usaremos o `doOnSuccess`. Se o cadastro foi feito com sucesso, ele vai enviar esse evento para o `eventoSink`.
+
+```java
+@PostMapping
+public Mono<EventoDto> cadastrar(@RequestBody EventoDto dto) {
+        return servico.cadastrar(dto)
+                        .doOnSuccess(e -> eventoSink.tryEmitNext(e));
+}
+```
+
+* Com essas alterações, teoricamente, já atenderemos ao que precisamos.
+
+* Antes de executar a aplicação, no Postman, vamos inserir um novo POST de show.
+
+```json
+{
+  "tipo": "SHOW",
+  "nome": "Red Hot Chilli Peppers",
+  "data": "2025-05-02",
+  "descricao": "Um evento para pessoas que curtem rock"
+}
+```
+
+Faremos o `GET` e tentaremos um `POST` no show do Red Hot Chilli Peppers enquanto estivermos obtendo o `GET` de show. Se implementado corretamente, ele também transmitirá o show recém-cadastrado.
+
+Executaremos a aplicação e faremos o teste.
+
+
+## Teste
+No Postman, faremos a requisição, limparemos as mensagens e executaremos novamente. Na categoria show, ele começará a enviar, e cadastraremos o show do Red Hot Chilli Peppers.
+
+Diferentemente da implementação anterior, onde a conexão abria e fechava, aqui ela se manteve.
+
+Agora, ele está enviando automaticamente, no instante em que cadastramos um novo show.
+
+```json
+{
+  "id":17,
+  "tipo":"SHOW",
+  "nome":"Red Hot Chilli Peppers",
+  "data":"2025-05-02",
+  "descricao":"Um evento para pessoas que curtem rock"
+}
+```  
+Conseguimos fazer a propagação da mudança: cadastramos no banco e imediatamente o `GET` trouxe.
+
+Essa técnica tem muitas vantagens. Com ***SSE***, temos uma conexão persistente, usando uma conexão **HTTP** que não precisa abrir e fechar, podendo ficar ativa. Ela permite que o servidor mande atualizações constantemente.
+
+O formato de dados é simples, como uma linha de texto, rápido e sem problemas para envio. Há o benefício de reconexão automática, com a maioria dos navegadores suportando ***SSE***. Quando há perda de conexão, ele tenta reconectar automaticamente. Fizemos isso de forma simples usando ***WebFlux***.
+
+O **Spring** é um framework poderoso, oferecendo recursos para criar aplicações poderosas de forma simples. Usamos anotações, mas poderíamos ter feito com programação funcional também.
