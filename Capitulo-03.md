@@ -680,3 +680,22 @@ A operação `vendaRepository.save(venda)` é assíncrona e retorna um `Mono<Ven
 Repare que aqui estamos fazendo uma implementação simples, para fins de prática dos conceitos abordados. Não estamos validando se o total de ingressos disponíveis é maior que o total de ingressos comprados, bem como outras validações que seriam necessárias. Há várias possibilidades de melhorias, que podem ser implementadas futuramente.
 
 
+
+# Resumo
+Abordamos os principais pontos sobre a utilização de **Server-Sent Events (SSE)** com o **Spring WebFlux**, como:
+
+* Configurar um endpoint no Spring com MediaType.`TEXT_EVENT_STREAM_VALUE` para produzir um stream de eventos reativos;
+ 
+* Implementar método para filtrar eventos por categoria usando PathVariable dinâmico;
+
+* Utilizar repositório reativo para buscar eventos por tipo e garantir conversão de string para enum;
+
+* Criar método para transformar entidades em DTOs e aplicar mapeamento reativo;
+
+* Utilizar componente Sync do projeto Reactor para propagar mudanças em tempo real;
+
+* Configurar Synk de tipo Many para gerenciar múltiplas conexões e controlar fluxo de dados;
+
+* Modificar controlador com `Flux.merge()` e implementar propagação de novos eventos usando `onSuccess()` do `Mono`.
+
+  > SSE é útil para aplicações que precisam de atualizações em tempo real, como dashboards, notificações e feeds de redes sociais.
