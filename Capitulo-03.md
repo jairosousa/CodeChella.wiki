@@ -316,4 +316,367 @@ O event streaming envolve a captura de eventos (ações ou ocorrências signific
 
 * **Spring WebFlux:** Para cenários mais leves em que o streaming de eventos HTTP é suficiente. Ideal para aplicações web reativas que precisam de atualizações em tempo real.
 
+# Implementação controle de ingressos vendidos
+  Agora vamos implentar o controle de ingressos vendidos, para que acompanhássemos a cada venda o total ainda disponível de um determinado ingresso. 
+
+  Para controlar os ingressos vendidos, antes de mais nada, precisaremos ter as tabelas criadas no banco para registrar os tipos de ingresso por evento e as vendas de cada tipo de ingresso. 
+
+## Criarção do arquivo migrations.
+
+Para a criação da tabela ingressos, vamos criar na pasta `resources\db.migration` um arquivo denominado `V003__create_table_ingressos.sql` com o seguinte script:
+
+```sql
+create table ingressos(
+    id bigserial not null,
+    evento_id bigint not null,
+    tipo varchar(30) not null,
+    valor decimal(10, 2) not null,
+    total int not null,
+
+    primary key(id)
+);
+```
+
+Na tabela acima, o `evento_id` corresponde ao id do evento cadastrado (show, palestra etc.) e o tipo corresponderá ao tipo de ingresso (único, pista, pista premium).
+
+Vamos criar também um arquivo para inserir alguns dados como padrão, para não haver a necessidade ficar criar vários pelo Postman. Criei um arquivo com nome `V004__insert_table_ingressos.sql` com os seguintes dados:
+
+```sql
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (14, 'UNICO', 380.42, 454);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (1, 'PISTA_PREMIUM', 590.52, 368);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (16, 'PISTA', 710.14, 281);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (12, 'CAMAROTE', 127.06, 207);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (13, 'PISTA', 643.95, 68);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (8, 'PISTA', 455.43, 14);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (8, 'CADEIRA', 401.74, 168);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (15, 'PISTA', 315.99, 412);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (16, 'CAMAROTE', 986.49, 194);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (7, 'CAMAROTE', 587.31, 9);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (12, 'CAMAROTE', 276.85, 396);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (11, 'UNICO', 328.67, 219);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (14, 'CAMAROTE', 675.01, 248);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (7, 'CAMAROTE', 631.72, 311);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (14, 'CADEIRA', 679.37, 347);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (9, 'UNICO', 65.85, 335);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (5, 'CADEIRA', 121.11, 78);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (7, 'PISTA', 835.21, 477);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (15, 'CAMAROTE', 582.24, 456);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (8, 'CAMAROTE', 501.32, 419);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (15, 'PISTA_PREMIUM', 871.45, 407);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (8, 'CADEIRA', 512.47, 271);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (9, 'CADEIRA', 759.21, 469);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (11, 'UNICO', 540.71, 164);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (12, 'CADEIRA', 287.23, 387);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (1, 'PISTA', 339.06, 156);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (4, 'UNICO', 730.31, 379);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (12, 'CADEIRA', 268.64, 333);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (9, 'UNICO', 914.42, 113);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (6, 'CADEIRA', 135.55, 299);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (1, 'UNICO', 442.77, 19);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (3, 'CAMAROTE', 621.71, 136);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (2, 'UNICO', 833.92, 159);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (2, 'UNICO', 517.14, 214);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (15, 'CADEIRA', 460.12, 260);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (10, 'PISTA_PREMIUM', 267.73, 11);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (8, 'CAMAROTE', 160.72, 351);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (2, 'UNICO', 657.53, 347);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (15, 'UNICO', 431.54, 84);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (14, 'CAMAROTE', 51.33, 426);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (12, 'UNICO', 113.43, 59);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (12, 'PISTA', 853.31, 58);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (9, 'UNICO', 96.38, 45);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (6, 'PISTA', 618.81, 429);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (15, 'PISTA_PREMIUM', 723.75, 194);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (11, 'UNICO', 413.26, 217);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (10, 'CAMAROTE', 801.24, 361);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (13, 'CAMAROTE', 877.71, 23);
+INSERT INTO ingressos (evento_id, tipo, valor, total) VALUES (14, 'PISTA_PREMIUM', 79.97, 407);
+```
+
+Por fim, vamos criar a migration para a criação da tabela de vendas, que registra os ingressos vendidos. Nomeei-a como `V005__create_table_vendas.sql` com a seguinte definição:
+
+```sql
+create table vendas(
+    id bigserial not null,
+    ingresso_id bigint not null,
+    total int not null,
+
+    primary key(id)
+);
+```
+
+## Alteração no código na Api
+
+Depois de executar a aplicação de verificar que as tabelas foram criadas corretamente, é necessário começar a alterar o código.
+
+### TipoIngresso
+
+A primeira classe criada foi a `TipoIngresso`, que representa os vários tipos de ingresso para cada evento. Criei-a como `enum`:
+
+```java
+public enum TipoIngresso {
+    UNICO,
+    PISTA,
+    PISTA_PREMIUM,
+    CADEIRA,
+    CAMAROTE
+}
+```
+
+### Ingresso
+Depois criei a classe Ingresso que representará a tabela ingressos no banco de dados:
+
+```java
+
+@Table("ingressos")
+public class Ingresso {
+    @Id
+    private Long id;
+    private Long eventoId;
+    private TipoIngresso tipo;
+    private Double valor;
+    private int total;
+
+    //getters e setters
+}
+```
+
+### IngressoDto
+Como boa prática, imediatamente criei a IngressoDto com os métodos toEntity e toDto para fazer as transformações necessárias:
+
+```java
+public record IngressoDto(Long id,
+        Long eventoId,
+        TipoIngresso tipo,
+        Double valor,
+        int total) {
+    public static IngressoDto toDto(Ingresso ingresso) {
+        return new IngressoDto(ingresso.getId(), ingresso.getEventoId(),
+                ingresso.getTipo(), ingresso.getValor(), ingresso.getTotal());
+    }
+
+    public Ingresso toEntity() {
+        Ingresso ingresso = new Ingresso();
+        ingresso.setId(this.id);
+        ingresso.setEventoId(this.eventoId);
+        ingresso.setTipo(this.tipo);
+        ingresso.setValor(this.valor);
+        ingresso.setTotal(this.total);
+        return ingresso;
+    }
+}
+```
+
+### IngressoRepository, IngressoService e IngressoController
+
+Vamos criar as classes `IngressoRepository`, `IngressoService` e `IngressoController`, com os códigos conforme abaixo, por sinal, muito similares aos de eventos.
+
+#### Repositório:
+
+```java
+public interface IngressoRepository extends ReactiveCrudRepository<Ingresso, Long> {
+}
+```
+
+#### Serviço:
+
+```java
+
+@Service
+public class IngressoService {
+    @Autowired
+    private IngressoRepository repositorio;
+
+    public Flux<IngressoDto> obterTodos() {
+        return  repositorio.findAll()
+                .map(IngressoDto::toDto);
+    }
+
+    public Mono<IngressoDto> obterPorId(Long id) {
+        return  repositorio.findById(id)
+                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND)))
+                .map(IngressoDto::toDto);
+    }
+
+    public Mono<IngressoDto> cadastrar(IngressoDto dto) {
+        return repositorio.save(dto.toEntity())
+                .map(IngressoDto::toDto);
+    }
+
+    public Mono<Void> excluir(Long id) {
+        return repositorio.findById(id)
+                .flatMap(repositorio::delete);
+    }
+
+    public Mono<IngressoDto> alterar(Long id, IngressoDto dto) {
+        return repositorio.findById(id)
+                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.NOT_FOUND, "Id do evento não encontrado.")))
+                .flatMap(ingresso -> {
+                    ingresso.setEventoId(dto.eventoId());
+                    ingresso.setTipo(dto.tipo());
+                    ingresso.setValor(dto.valor());
+                    ingresso.setTotal(dto.total());
+                    return repositorio.save(ingresso);
+                })
+                .map(IngressoDto::toDto);
+    }
+}
+```
+
+#### Controlador:
+
+```java
+@RestController
+@RequestMapping("/ingressos")
+public class IngressoController {
+    private final IngressoService servico;
+    private final Sinks.Many<IngressoDto> ingressoSink;
+
+    public IngressoController(IngressoService servico) {
+        this.servico = servico;
+        this.ingressoSink = Sinks.many().multicast().onBackpressureBuffer();
+    }
+
+    @GetMapping
+    public Flux<IngressoDto> obterTodos() {
+        return servico.obterTodos();
+    }
+
+    @GetMapping("/{id}")
+    public Mono<IngressoDto> obterPorId(@PathVariable Long id) {
+        return servico.obterPorId(id);
+    }
+
+    @PostMapping
+    public Mono<IngressoDto> cadastrar(@RequestBody IngressoDto dto) {
+        return servico.cadastrar(dto);
+    }
+
+    @DeleteMapping("/{id}")
+    public Mono<Void> excluir(@PathVariable Long id) {
+        return servico.excluir(id);
+
+    }
+
+    @PutMapping("/{id}")
+    public Mono<IngressoDto> alterar(@PathVariable Long id, @RequestBody IngressoDto dto){
+        return servico.alterar(id, dto);
+    }
+}
+```
+O código criado até o momento representa um CRUD completo e assíncrono para os ingressos, porém ainda não atende ao requisito de realizarmos a venda e fazermos o abatimento do número de ingressos disponíveis. Para realizar esse recurso, não precisaremos de tantas classes quanto ingressos. Vou detalhar a seguir.
+
+## Venda
+Podemos ter uma classe chamada Venda que representará a tabela do banco:
+
+```java
+@Table("vendas")
+public class Venda {
+    @Id
+    private Long id;
+    private Long ingressoId;
+    private int total;
+
+    //getters e setters
+}
+```
+
+### Repositorio Venda
+
+Também vamos precisar do repositório para gravar os dados da venda:
+
+```java
+public interface VendaRepository extends ReactiveCrudRepository<Venda, Long> {
+}
+```
+
+### Controler Venda
+
+Agora chegou o momento de modelar como gostaríamos de fazer essa venda dos ingressos e depois ver a quantidade disponível. Para isso, vamos pensar primeiramente no controlador, que receberá as requisições. Podemos ter dois métodos.
+
+O primeiro é para realizar a compra, através do endpoint `/ingressos/compra`:
+
+```java
+ @PostMapping("/compra")
+  public Mono<IngressoDto> comprar(@RequestBody CompraDto dto) {
+      return servico.comprar(dto)
+              .doOnSuccess(i -> ingressoSink.tryEmitNext(i));
+  }
+```    
+
+A ideia é que a cada nova compra, o número de ingressos seja decrementado e mostrado em algum endpoint onde estejamos utilizando ***SSE***, por isso usamos o `ingressoSink.tryEmitNext,` para avisar ao `sink` que tivemos alterações. Para representar essa compra, vamos criar o `CompraDto` com o código abaixo:
+
+```java
+public record CompraDto(Long ingressoId,
+                        int total) {
+}
+```
+
+Com essa implementação, a forma de realizar a compra utilizando o Postman é da seguinte forma:
+
+![image01.png](img/image01.png)
+
+O segundo método a ser criado no controlador de ingressos é para visualizar os ingressos disponíveis em tempo real:
+
+```java
+ @GetMapping(value = "/{id}/disponivel", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+public Flux<IngressoDto> totalDisponivel(@PathVariable Long id) {
+    return Flux.merge(servico.obterPorId(id), ingressoSink.asFlux())
+             .delayElements(Duration.ofSeconds(4));
+}
+```  
+
+Dessa forma, a cada nova compra, esse endpoint irá mostrar os totais atualizados, veja o exemplo abaixo. Primeiro criamos a conexão com esse endpoint:
+
+![image02.png](img/image02.png)
+
+Imediatamente após fazer uma compra de 9 ingressos com o id 1, ele vai mostrar o número atualizado, veja o campo total:
+
+![image03.png](img/image03.png)
+
+Vamos criar dois métodos criados no controlador, mas é necessário incluir na classe `IngressoService` o método criar:
+
+```java
+@Transactional
+public Mono<IngressoDto> comprar(CompraDto dto) {
+    return repositorio.findById(dto.ingressoId())
+              .flatMap(ingresso -> {
+                    Venda venda = new Venda();
+                    venda.setIngressoId(ingresso.getId());
+                    venda.setTotal(dto.total());
+                    return vendaRepository.save(venda).then(Mono.defer(() -> {
+                        ingresso.setTotal(ingresso.getTotal() - dto.total());
+                        return repositorio.save(ingresso);
+                    }));
+              }).map(IngressoDto::toDto);
+}
+```   
+
+Vamos entender exatamente o que está acontecendo no método `comprar`:
+
+1 - Anotação `@Transactional`: Indica que o método deve ser executado dentro de uma transação. Se alguma operação dentro do método falhar, todas as mudanças feitas no banco de dados serão revertidas (rollback). Aqui usamos essa anotação pois só iremos decrementar o número de ingressos depois de efetivamente salvar a venda no banco de dados.
+
+2 - Método `comprar`: Recebe um objeto `CompraDto` como parâmetro, que contém informações necessárias para realizar a compra de um ingresso, como o `ingressoId` e o `total` de ingressos a serem comprados.
+
+3 - Busca pelo ingresso (`repositorio.findById(dto.ingressoId())`): O método `findById` do repositório é chamado para buscar o ingresso que corresponde ao `ingressoId` fornecido no `CompraDto`. Este método retorna um `Mono<Ingresso>`, que é uma classe reativa que representa um único objeto `Ingresso` ou nenhum (caso não seja encontrado).
+
+4 - Uso do `flatMap` para processamento assíncrono: O `flatMap` é utilizado para transformar o `Mono<Ingresso>` em outro `Mono` que executa as operações de venda e atualização do ingresso. Se o ingresso for encontrado, o código dentro do `flatMap` será executado.
+
+5 - Criação de um objeto `Venda`: Dentro do `flatMap`, um novo objeto `Venda` é criado. O método `setIngressoId` define o `ID` do ingresso associado à venda. O método `setTotal` define a quantidade total de ingressos que estão sendo comprados.
+
+6 - Gravação da venda (`vendaRepository.save(venda)`): A venda é salva no banco de dados usando o método save do `vendaRepository`. Importante fazer a injeção de dependência do repositório de vendas na classe `IngressoService`, através das linhas abaixo:
+
+```java
+@Autowired
+private VendaRepository vendaRepository;
+```
+
+A operação `vendaRepository.save(venda)` é assíncrona e retorna um `Mono<Venda>`. A continuação do fluxo depende da conclusão desta operação, por isso utilizamos um encadeamento com o método `then`.
+
+7 - Encadeamento com `then` e `Mono.defer`: Após salvar a venda, o método `then` é usado para indicar que outra operação será realizada. O `Mono.defer` é utilizado para criar um novo `Mono` que será executado apenas quando o `Mono<Venda>` anterior for concluído. Dentro do `Mono.defer`, o total de ingressos disponíveis (`ingresso.getTotal()`) é atualizado subtraindo o número de ingressos comprados (`dto.total()`). Em seguida, o ingresso atualizado é salvo novamente no banco de dados através do método `save` do repositório.
+
+8 - Conversão para IngressoDto (`map(IngressoDto::toDto)`): Após salvar o ingresso atualizado, o método `map` é utilizado para converter o objeto Ingresso retornado pelo `Mono` em um `IngressoDto`. Conforme visto anteriormente, `IngressoDto::toDto` é um método de conversão estático que transforma um objeto `Ingresso` em um `IngressoDto`, que é a forma final que será retornada ao cliente (nesse caso o controlador de ingressos, que chamou esse método).
+
+Repare que aqui estamos fazendo uma implementação simples, para fins de prática dos conceitos abordados. Não estamos validando se o total de ingressos disponíveis é maior que o total de ingressos comprados, bem como outras validações que seriam necessárias. Há várias possibilidades de melhorias, que podem ser implementadas futuramente.
+
 
