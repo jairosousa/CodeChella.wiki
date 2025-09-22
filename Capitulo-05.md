@@ -7,7 +7,7 @@ Além disso, utilizamos o SSE, que é o *Server-Sent Events*, e fizemos uma cone
 
 Antes de concluir o nosso projeto, é essencial implementar testes. Vamos criar o recurso de testar o nosso controlador de eventos de forma reativa. Para isso, utilizaremos o banco de dados em memória, o **H2**.
 
-> ### Quando estamos realizando testes, não queremos comprometer a integridade do nosso banco de dados.
+> ### ℹ️ Quando estamos realizando testes, não queremos comprometer a integridade do nosso banco de dados.
 
 Portanto, vamos subir um banco em memória, rodar as migrations e realizar testes de inserção, exclusão e outras operações sobre os eventos.
 
