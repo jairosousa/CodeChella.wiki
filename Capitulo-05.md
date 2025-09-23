@@ -71,6 +71,7 @@ class ApplicationTests {
 
     @Autowired
     private WebTestClient webTestClient;
+}    
 ```
 
 Criamos o nosso primeiro teste, que veio por padrão sem nada:
@@ -87,10 +88,10 @@ Para a data, escreveremos `LocalDate.parse()` com a data `"2025-01-01"`. Já a d
 
 
 ```java
-    @Test
-    void cadastraNovoEvento() {
-        EventoDto dto = new EventoDto(null, TipoEvento.SHOW, "Kiss",
-                LocalDate.parse("2025-01-01"), "Show da melhor banda que existe");
+@Test
+void cadastraNovoEvento() {
+    EventoDto dto = new EventoDto(null, TipoEvento.SHOW, "Kiss", LocalDate.parse("2025-01-01"), "Show da melhor banda que existe");
+}    
 ```
 
 Para testar o cadastro desse evento no banco H2, usaremos o `webTestClient.post()`, ou seja, uma requisição POST para a URI `"/eventos"`, pois ele rodará em uma porta qualquer, mas depois dela, a rota será `"/eventos"`.
@@ -146,7 +147,7 @@ Após corrigir o controlador, executaremos novamente o teste para verificar se e
 ## Consultando a migration de inserir eventos
 Para confirmar se nossa migration é executada com sucesso, vamos fazer um método **GET**. Em "src > main > resources > db > migration", encontramos a migration `V002__insert_table_eventos.sql`, responsável por inserir eventos, onde temos 14 itens.
 
-    V002__insert_table_eventos.sql:
+> `V002__insert_table_eventos.sql:`
 
 ```sql
 INSERT INTO eventos (tipo, nome, data, descricao) VALUES
@@ -173,7 +174,7 @@ Com o arquivo `CodechellaApplicationTests.java `aberto, podemos reaproveitar tre
 
 
 
-    Trecho a ser copiado do arquivo CodechellaApplicationTests.java:
+> ### Trecho a ser copiado do arquivo CodechellaApplicationTests.java:
 
 
 ```java
@@ -203,7 +204,7 @@ Para criar um evento do show do The Weeknd, definiremos o `id` de `EventoDto()` 
 Também podemos adicionar a data ("2025-11-2") em `LocalDate.parse()`. Por fim, copiaremos a mesma descrição (`descricao`): "Um show eletrizante ao ar livre com muitos efeitos especiais.".
 
 
-    CodechellaApplicationTests.java:
+> ### CodechellaApplicationTests.java:
 
 
 ```java
@@ -228,7 +229,7 @@ void buscarEvento() {
 }
 ```
 
-Com essas informações, criaremos o dto corretamente.
+Com essas informações, criaremos o `dto` corretamente.
 
 Em seguida, faremos um **método GET** (`get()`) para comparar se ele busca corretamente. Portanto, em vez de webTestClient.post(), executaremos `webTestClient.get()`.
 
@@ -237,7 +238,7 @@ Não haverá ***body*** nesse caso, então podemos retirar o `bodyValue(dto)`. M
 Na sequência, conferimos se os **IDs** estão corretos. Porém, em vez de `assertNotNull()`, queremos conferir se o `id` será 13 de fato. Sendo assim, podemos remover o `assertNotNull()` e, no lugar disso, comparar o **ID enviado** com o **ID da resposta** (`assertEquals(dto.id(), eventoResponse.id())`).
 
 
-    Para garantir, faremos um teste com `id` igual a `20L`, sabendo ser o valor incorreto. Queremos apenas visualizar o teste falhando, para garantir o cadastro de `id` igual a `13L`.
+> ### Para garantir, faremos um teste com `id` igual a `20L`, sabendo ser o valor incorreto. Queremos apenas visualizar o teste falhando, para garantir o cadastro de `id` igual a `13L`.
 
 ```java
 // código omitido
@@ -250,9 +251,9 @@ void buscarEvento() {
 // código omitido
 ```
 
-    Ao executar o teste, podemos conferir com a requisição GET se, após executar as migrations, o `id` igual a `13L` será de fato o show do The Weeknd. Teoricamente, o teste deve falhar.
+> ### Ao executar o teste, podemos conferir com a requisição GET se, após executar as migrations, o `id` igual a `13L` será de fato o show do The Weeknd. Teoricamente, o teste deve falhar.
 
-    No retorno, podemos verificar o erro. Nesse caso, o erro está na desserialização de `Array value`. Algo não foi traduzido corretamente pelo *Jackson*.
+> ### No retorno, podemos verificar o erro. Nesse caso, o erro está na desserialização de `Array value`. Algo não foi traduzido corretamente pelo *Jackson*.
 
 
 Quando enviamos uma requisição **GET**, recebemos um ***array*** com vários eventos. Como chamamos o `response` inteiro no código (`value(response -> {})`), não foi possível desserializar.
@@ -285,7 +286,7 @@ void buscarEvento() {
 Nesse momento, é retornado um erro no método `get()`. Para o `get()`, não esperamos um body de resposta, então trocaremos `expectBody()` acima por `expectBodyList()`, pois ele devolverá uma lista com vários itens. Afinal, estamos lidando com um array.
 
 
-    O método `get()` devolve vários itens, não apenas um. Nesse caso, trataríamos como no método `post()`, ou seja, usariámos `expectBody()`.
+> ### O método `get()` devolve vários itens, não apenas um. Nesse caso, trataríamos como no método `post()`, ou seja, usariámos `expectBody()`.
 
 
 Após pegar a posição 13 no método `get()`, comparamos todos os itens com `eventoResponse`. Assim, o primeiro `assertEquals()` receberá `dto.id()` e `eventoResponse.id()`. Faremos o mesmo para as linhas abaixo: `dto.tipo()` e `eventoResponse.tipo()`; `dto.nome()` com `eventoResponse.nome()`; `dto.data()` com `eventoResponse.data()`; e `dto.descricao()` com `eventoResponse.descricao()`.
@@ -318,7 +319,7 @@ Isso nos ajuda a verificar questões de **paginação**. Se precisarmos paginar,
 ## Executando o teste com um erro proposital
 Ao executar o teste com o `id` esperado definido como `20L`, deve ser retornado um erro, pois o `id` deve ser `13L`. Agora, conforme esperado, recebemos o erro específico do ID.
 
-    Resposta da requisição:
+> ### Resposta da requisição:
 
 ```shell
 org.opentest4j.AssertionFailedError:
@@ -344,7 +345,7 @@ void buscarEvento() {
 
 Ao executar novamente, recebemos a mensagem de que esperávamos 13 e foi retornado 14.
 
-    Resposta da requisição:
+> ### Resposta da requisição:
 
 ```shell
 org.opentest4j.AssertionFailedError:
