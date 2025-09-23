@@ -1,4 +1,4 @@
-      CodeChella wiki!
+> **CodeChella wiki! 📖**
 
 # Explorando o projeto
 A ideia desse site é cadastrar vários eventos e realizar a venda de ingressos. Existem diferentes setores, como camarote, pista e pista premium, e o foco será na programação reativa.
