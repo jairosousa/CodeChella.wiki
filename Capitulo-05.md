@@ -139,4 +139,253 @@ Vamos executar o teste mais uma vez, voltando ao arquivo "CodeChellaApplicationT
 Após corrigir o controlador, executaremos novamente o teste para verificar se ele passa. O teste passou, indicando que o banco H2 foi corretamente configurado, a tabela de eventos foi criada e os dados foram inseridos conforme esperado.
 ![image-test-01](img/image-test-01.png)
 
-> ℹ️ Testes são fundamentais para garantir a qualidade da aplicação e identificar possíveis erros antes de liberar para produção.
+> ℹ️   Testes são fundamentais para garantir a qualidade da aplicação e identificar possíveis erros antes de liberar para produção.
+
+# Testando a busca de um evento
+
+## Consultando a migration de inserir eventos
+Para confirmar se nossa migration é executada com sucesso, vamos fazer um método **GET**. Em "src > main > resources > db > migration", encontramos a migration `V002__insert_table_eventos.sql`, responsável por inserir eventos, onde temos 14 itens.
+
+    V002__insert_table_eventos.sql:
+
+```sql
+INSERT INTO eventos (tipo, nome, data, descricao) VALUES
+('SHOW', 'Taylor Swift', '2024-02-15', 'Um evento imperdível para todos os amantes da música pop.'),
+('TEATRO', 'A Comédia da Vida', '2024-07-20', 'Uma peça teatral emocionante que retrata com humor momentos complexos da vida. Você não pode perder.'),
+('CONCERTO', 'Concerto de Verão', '2024-06-10', 'Um concerto ao ar livre com grandes nomes da música clássica.'),
+('PALESTRA', 'Palestra sobre Inteligência Artificial', '2024-09-05', 'Uma palestra informativa sobre as últimas tendências e ferramentas de IA.'),
+('WORKSHOP', 'Workshop de Fotografia', '2024-11-30', 'Um workshop prático para aprimorar suas habilidades.'),
+('SHOW', 'Stand-up Comedy', '2024-03-18', 'Uma noite de muito riso e diversão com os melhores comediantes do Brasil.'),
+('CONCERTO', 'O Fantasma da Ópera', '2024-12-25', 'Uma apresentação clássica de ópera.'),
+('TEATRO', 'Festival de Teatro', '2025-04-12', 'Um festival com as melhores peças teatrais do ano.'),
+('PALESTRA', 'Fórum de Inovação e Empreendedorismo', '2025-10-08', 'Um fórum que reúne os maiores inovadores do país. Presença dos apresentadores do Shark Tank.'),
+('WORKSHOP', 'Aulas de Culinária', '2025-05-20', 'Aulas práticas de culinária com chefs renomados.'),
+('SHOW', 'Bruno Mars', '2025-05-22', 'De volta ao Brasil, Bruno promete entregar o maior e melhor show de sua carreira na turnê This is Mars.'),
+('TEATRO', 'A Comédia da Vida', '2025-07-14', 'Uma peça teatral emocionante que você não pode perder.'),
+('SHOW', 'The Weeknd', '2025-11-02', 'Um show eletrizante ao ar livre com muitos efeitos especiais.'),
+('WORKSHOP', 'Café com Ideias', '2025-01-25', 'Um evento que ensina técnicas de brainstorming e priorização para alavancar projetos.');
+```
+
+O décimo quarto item é um `WORKSHOP` chamado "Café com Ideias". Podemos fazer uma configuração para verificar, por exemplo, se o décimo terceiro item, logo acima, cadastra corretamente o SHOW do "The Weeknd", ou seja, se ele segue sequencialmente e confere o ID.
+
+## Configurando o teste `buscarEvento()`
+Com o arquivo `CodechellaApplicationTests.java `aberto, podemos reaproveitar trechos de código para agilizar o processo. Nesse caso, vamos copiar o `@Test` de `cadastraNovoEvento()`.
+
+
+
+    Trecho a ser copiado do arquivo CodechellaApplicationTests.java:
+
+
+```java
+@Test
+void cadastraNovoEvento() {
+        EventoDto dto = new EventoDto(null, TipoEvento.SHOW, "Kiss",
+                        LocalDate.parse("2025-01-01"), "Show da melhor banda que existe");
+
+        webTestClient.post().uri("/eventos").bodyValue(dto)
+                        .exchange()
+                        .expectStatus().isCreated()
+                        .expectBody(EventoDto.class)
+                        .value(response -> {
+                                assertNotNull(response.id());
+                                assertEquals(dto.tipo(), response.tipo());
+                                assertEquals(dto.nome(), response.nome());
+                                assertEquals(dto.data(), response.data());
+                                assertEquals(dto.descricao(), response.descricao());
+                        });
+}
+```
+
+Após colar o trecho ao final do código, em vez de `cadastraNovoEvento()`, teremos um teste chamado `buscarEvento()`. Além disso, o evento será o décimo quarto do arquivo `V002__insert_table_eventos.sql`, cujo ID, provavelmente, será 13, uma vez que a primeira linha é o comando `INSERT`. Sendo assim, teremos o `SHOW` do "The Weeknd" na data especificada.
+
+Para criar um evento do show do The Weeknd, definiremos o `id` de `EventoDto()` como 13L, o tipo será `TipoEvento.SHOW`, e o nome será "The Weeknd".
+
+Também podemos adicionar a data ("2025-11-2") em `LocalDate.parse()`. Por fim, copiaremos a mesma descrição (`descricao`): "Um show eletrizante ao ar livre com muitos efeitos especiais.".
+
+
+    CodechellaApplicationTests.java:
+
+
+```java
+// código omitido
+
+@Test
+void buscarEvento() {
+        EventoDto dto = new EventoDto(13L, TipoEvento.SHOW, "The Weeknd",
+                        LocalDate.parse("2025-11-02"), "Um show eletrizante ao ar livre com muitos efeitos especiais.");
+
+        webTestClient.post().uri("/eventos").bodyValue(dto)
+                        .exchange()
+                        .expectStatus().isCreated()
+                        .expectBody(EventoDto.class)
+                        .value(response -> {
+                                assertNotNull(response.id());
+                                assertEquals(dto.tipo(), response.tipo());
+                                assertEquals(dto.nome(), response.nome());
+                                assertEquals(dto.data(), response.data());
+                                assertEquals(dto.descricao(), response.descricao());
+                        });
+}
+```
+
+Com essas informações, criaremos o dto corretamente.
+
+Em seguida, faremos um **método GET** (`get()`) para comparar se ele busca corretamente. Portanto, em vez de webTestClient.post(), executaremos `webTestClient.get()`.
+
+Não haverá ***body*** nesse caso, então podemos retirar o `bodyValue(dto)`. Manteremos o `exchange()` na linha abaixo, mas em `expectStatus()`, vamos substituir `isCreated()` por `is2xxSuccessful()`, que deve retornar o status 200. Abaixo, esperamos `EventoDto.class` em `expectBody()`.
+
+Na sequência, conferimos se os **IDs** estão corretos. Porém, em vez de `assertNotNull()`, queremos conferir se o `id` será 13 de fato. Sendo assim, podemos remover o `assertNotNull()` e, no lugar disso, comparar o **ID enviado** com o **ID da resposta** (`assertEquals(dto.id(), eventoResponse.id())`).
+
+
+    Para garantir, faremos um teste com `id` igual a `20L`, sabendo ser o valor incorreto. Queremos apenas visualizar o teste falhando, para garantir o cadastro de `id` igual a `13L`.
+
+```java
+// código omitido
+
+@Test
+void buscarEvento() {
+        EventoDto dto = new EventoDto(20L, TipoEvento.SHOW, "The Weeknd",
+                        LocalDate.parse("2025-11-02"), "Um show eletrizante ao ar livre com muitos efeitos especiais.");
+
+// código omitido
+```
+
+    Ao executar o teste, podemos conferir com a requisição GET se, após executar as migrations, o `id` igual a `13L` será de fato o show do The Weeknd. Teoricamente, o teste deve falhar.
+
+    No retorno, podemos verificar o erro. Nesse caso, o erro está na desserialização de `Array value`. Algo não foi traduzido corretamente pelo *Jackson*.
+
+
+Quando enviamos uma requisição **GET**, recebemos um ***array*** com vários eventos. Como chamamos o `response` inteiro no código (`value(response -> {})`), não foi possível desserializar.
+
+Sendo assim, precisamos pegar a posição desejada da `response`, que é a 13, o décimo terceiro item cadastrado na migration. Portanto, após `response`, faremos um `EventoDto` chamado `eventoResponse`, que receberá `response.get()` na posição `13`.
+
+```java
+// código omitido
+
+@Test
+void buscarEvento() {
+        EventoDto dto = new EventoDto(20L, TipoEvento.SHOW, "The Weeknd",
+                        LocalDate.parse("2025-11-02"), "Um show eletrizante ao ar livre com muitos efeitos especiais.");
+
+        webTestClient.get().uri("/eventos")
+                        .exchange()
+                        .expectStatus().is2xxSuccessful()
+                        .expectBody(EventoDto.class)
+                        .value(response -> {
+                                EventoDto eventoResponse = response.get(13);
+                                assertEquals(dto.id(), response.id());
+                                assertEquals(dto.tipo(), response.tipo());
+                                assertEquals(dto.nome(), response.nome());
+                                assertEquals(dto.data(), response.data());
+                                assertEquals(dto.descricao(), response.descricao());
+                        });
+}
+```
+
+Nesse momento, é retornado um erro no método `get()`. Para o `get()`, não esperamos um body de resposta, então trocaremos `expectBody()` acima por `expectBodyList()`, pois ele devolverá uma lista com vários itens. Afinal, estamos lidando com um array.
+
+
+    O método `get()` devolve vários itens, não apenas um. Nesse caso, trataríamos como no método `post()`, ou seja, usariámos `expectBody()`.
+
+
+Após pegar a posição 13 no método `get()`, comparamos todos os itens com `eventoResponse`. Assim, o primeiro `assertEquals()` receberá `dto.id()` e `eventoResponse.id()`. Faremos o mesmo para as linhas abaixo: `dto.tipo()` e `eventoResponse.tipo()`; `dto.nome()` com `eventoResponse.nome()`; `dto.data()` com `eventoResponse.data()`; e `dto.descricao()` com `eventoResponse.descricao()`.
+
+```java
+// código omitido
+
+@Test
+void buscarEvento() {
+        EventoDto dto = new EventoDto(20L, TipoEvento.SHOW, "The Weeknd",
+                        LocalDate.parse("2025-11-02"), "Um show eletrizante ao ar livre com muitos efeitos especiais.");
+
+        webTestClient.get().uri("/eventos")
+                        .exchange()
+                        .expectStatus().is2xxSuccessful()
+                        .expectBodyList(EventoDto.class)
+                        .value(response -> {
+                                EventoDto eventoResponse = response.get(13);
+                                assertEquals(dto.id(), eventoResponse.id());
+                                assertEquals(dto.tipo(), eventoResponse.tipo());
+                                assertEquals(dto.nome(), eventoResponse.nome());
+                                assertEquals(dto.data(), eventoResponse.data());
+                                assertEquals(dto.descricao(), eventoResponse.descricao());
+                        });
+}
+```
+
+Isso nos ajuda a verificar questões de **paginação**. Se precisarmos paginar, por exemplo, 10 itens, não poderíamos pegar a posição 13, pois geraria um erro. Portanto, os testes servem para muitas coisas.
+
+## Executando o teste com um erro proposital
+Ao executar o teste com o `id` esperado definido como `20L`, deve ser retornado um erro, pois o `id` deve ser `13L`. Agora, conforme esperado, recebemos o erro específico do ID.
+
+    Resposta da requisição:
+
+```shell
+org.opentest4j.AssertionFailedError:
+Expected :20
+Actual   :14
+```
+
+O erro ocorreu conforme esperado, indicando que esperávamos **20**, mas o evento inserido foi o **14**. Nesse caso, algo aconteceu na inserção que impediu a sequência esperada, pois esperávamos que o "The Weeknd" fosse o `id` igual a `13L`. Vamos verificar o que aconteceu?
+
+## Executando o teste `buscarEvento()`
+Para testar novamente, vamos alterar o `id` para a posição `13L` em `EventoDto()` e comparar as descrições. O que veio no item 13? O que foi diferente? Com a posição 13, qual item foi retornado? O de cima ou o de baixo? Será que ele inseriu com um `id` diferente? Podemos executar para conferir.
+
+```java
+// código omitido
+
+@Test
+void buscarEvento() {
+        EventoDto dto = new EventoDto(13L, TipoEvento.SHOW, "The Weeknd",
+                        LocalDate.parse("2025-11-02"), "Um show eletrizante ao ar livre com muitos efeitos especiais.");
+
+// código omitido
+```
+
+Ao executar novamente, recebemos a mensagem de que esperávamos 13 e foi retornado 14.
+
+    Resposta da requisição:
+
+```shell
+org.opentest4j.AssertionFailedError:
+Expected :13
+Actual   :14
+```    
+
+Ao trazer uma **lista**, ele começa a contar do zero. Sendo assim, se queremos conferir o evento com `id` 13, devemos buscar a posição **12**, não 13. Portanto, devemos fazer o `response.get()` na posição 12, para trazer o que foi cadastrado com id igual a 13.
+
+```Java
+// código omitido
+
+@Test
+void buscarEvento() {
+        EventoDto dto = new EventoDto(13L, TipoEvento.SHOW, "The Weeknd",
+                        LocalDate.parse("2025-11-02"), "Um show eletrizante ao ar livre com muitos efeitos especiais.");
+
+        webTestClient.get().uri("/eventos")
+                        .exchange()
+                        .expectStatus().is2xxSuccessful()
+                        .expectBodyList(EventoDto.class)
+                        .value(response -> {
+                                EventoDto eventoResponse = response.get(12);
+                                assertEquals(dto.id(), eventoResponse.id());
+                                assertEquals(dto.tipo(), eventoResponse.tipo());
+                                assertEquals(dto.nome(), eventoResponse.nome());
+                                assertEquals(dto.data(), eventoResponse.data());
+                                assertEquals(dto.descricao(), eventoResponse.descricao());
+                        });
+}
+```
+Ao testar novamente, a posição 12 deve corresponder ao show do The Weeknd.
+
+
+## Conclusão
+Neste capítulo, aprendemos a testar a busca de eventos em uma aplicação reativa utilizando WebFlux.
+
+Primeiro, consultamos a migration que insere eventos no banco de dados para entender a ordem dos eventos. Em seguida, configuramos um teste chamado buscarEvento() no CodechellaApplicationTests.java.
+
+O teste simula uma requisição GET para buscar um evento específico (o show do The Weeknd) e verifica se os dados retornados correspondem aos dados esperados.
+
+Durante o processo, enfrentamos alguns desafios, como a desserialização do array de eventos retornado pela requisição GET e a necessidade de ajustar o índice da posição do evento na lista de resposta.
+
+No final, o teste é executado com sucesso, validando a funcionalidade de busca de eventos na aplicação. A aula também incentiva a exploração de outras possibilidades de teste e o compartilhamento de experiências na comunidade Alura.
